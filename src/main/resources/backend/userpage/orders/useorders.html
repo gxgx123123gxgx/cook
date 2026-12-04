@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+    <!-- 引入样式 -->
+    <link rel="stylesheet" href="../../plugins/element-ui/index.css" />
+    <link rel="stylesheet" href="../../styles/common.css" />
+    <link rel="stylesheet" href="../../styles/page.css" />
+    <!-- Import style -->
+    <link rel="stylesheet" href="//unpkg.com/element-plus/dist/index.css" />
+    <!-- Import Vue 3 -->
+    <script src="//unpkg.com/vue@3"></script>
+    <!-- Import component library -->
+    <script src="//unpkg.com/element-plus"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@2.0.0/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-data@2.0.0/dist/tf-data.min.js"></script>
+    <style>
+        img, video {
+            object-fit: cover;
+        }
+        .el-header {
+            background-color: #B3C0D1;
+            color: #333;
+            line-height: 60px;
+        }
+
+        .el-aside {
+            color: #333;
+        }
+        .selectInput {
+            position: relative;
+            width: 100%;
+            min-width: 100px;
+        }
+        .selectInput .flavorSelect {
+            position: absolute;
+            width: 100%;
+            padding: 0 10px;
+            border-radius: 3px;
+            border: solid 1px #FF903D;
+            line-height: 30px;
+            text-align: center;
+            background: #fff;
+            top: 50px;
+            z-index: 99;
+        }
+        .selectInput .flavorSelect .items {
+            cursor: pointer;
+            display: inline-block;
+            width: 100%;
+            line-height: 35px;
+            border-bottom: solid 1px #f4f4f4;
+            color: #666;
+        }
+        .selectInput .flavorSelect .none {
+            font-size: 14px;
+        }
+
+        #food-add-app .uploadImg .el-form-item__label::before{
+            content: '*';
+            color: #F56C6C;
+            margin-right: 4px;
+        }
+
+    </style>
+</head>
+<body>
+<div class="addBrand-container" id="food-add-app">
+
+    <div class="container">
+        <el-form
+                ref="ruleForm"
+                :model="ruleForm"
+                :rules="rules"
+                :inline="true"
+                label-width="180px"
+                class="demo-ruleForm"
+        >
+
+            <div>
+                <el-form-item
+                        label="食谱名称:"
+                        prop="name"
+                >
+                    <el-input
+
+                            v-model="ruleForm.name"
+                            :disabled="true"
+                            placeholder="请填写食谱名称"
+                            maxlength="20"
+                    />
+                </el-form-item>
+            </div>
+            <ul v-for="item in ruleForm.foods">
+            <li>
+                <div>所需食材：{{item.name}}</div>
+
+            </li>
+        </ul>
+            <!--
+             <div>
+                            <el-form-item
+                                    label="菜品图片:"
+                                    prop="region"
+                                    class="uploadImg"
+                            >
+
+                                <el-image style="width: 400px; height: 400px; border:none;cursor: pointer;"
+                                            v-if="imageUrl"
+                                            :src="imageUrl"
+                                            class="avatar"
+                                    ></el-image>
+                                    <i
+                                            v-else
+                                        class="el-icon-plus avatar-uploader-icon"
+                                    ></i>
+
+                            </el-form-item>
+                        </div>
+
+           <div class="address">
+                <el-form-item
+                        label="菜品描述:"
+                        prop="region"
+                >
+                    <el-input
+                            v-model="ruleForm.information"
+                            :disabled="true"
+                            type="textarea"
+                            :rows="3"
+                            placeholder="菜品描述，最长200字"
+                            maxlength="200"
+                    />
+                </el-form-item>
+            </div>-->
+            <div>
+
+                <el-form-item
+                        label="扫描二维码寻找食材:"
+                        prop="region"
+                        class="uploadImg"
+                >                    <img
+                            v-if="arimageUrl"
+                            :src="arimageUrl"
+                            class="avatar"
+                    ></img>
+                    <i
+                            v-else
+                            class="el-icon-plus avatar-uploader-icon"
+                    ></i>
+                </el-form-item>
+            </div>
+        </el-form>
+        <div>
+            <video autoplay playsinline muted
+                   id="webcam" width="224" height="224"></video>
+            <div id="buttons">
+                <button onclick="captureSample(0)">点击拍摄环境</button>
+                <button onclick="captureSample(3)">点击捕捉重复的手势</button>
+                <button onclick="captureSample(1)">点击捕捉下一步的手势</button>
+                <button onclick="captureSample(2)">点击捕捉上一步的手势</button>
+                <button onclick="trainModel()">开始使用</button>
+            </div>
+            <h1 id="status">Loading...</h1>
+            <h1 id="messages">准备步骤</h1>
+        </div>
+    </div>
+</div>
+
+
+
+<!-- 开发环境版本，包含了有帮助的命令行警告 -->
+<script src="../../plugins/vue/vue.js"></script>
+<!-- 引入组件库 -->
+<script src="../../plugins/element-ui/index.js"></script>
+<!-- 引入axios -->
+<script src="../../plugins/axios/axios.min.js"></script>
+<script src="../../js/request.js"></script>
+<script src="../../js/validate.js"></script>
+<script src="../../js/index.js"></script>
+<script src="../../api/menu.js"></script>
+
+<script>
+    let actions=[];
+    new Vue({
+        el: '#food-add-app',
+        data() {
+            foodname=[];
+            return {
+                id: '',
+                list:[1,2,3,4],
+                food_id: [],
+                menuactions:[],
+                restKey: 0,
+                textarea: '',
+                value: '',
+                imageUrl: '',
+                arimageUrl: '',
+                actionType: '',
+                foodList: [],
+                foods:[],
+                vueRest : '1',
+                index : 0,
+                inputStyle  : {'flex':1},
+                ruleForm  : {
+                    'name': '',
+                    'id': '',
+                    'code': '',
+                    'image': '',
+                    'arimage': '',
+                    'information': '',
+                    'status': '',
+                    'foodList': [],
+                    'menuactions': [],
+                    'foods': [],
+                },
+                mak: false
+            }
+        },
+        computed: {
+            rules () {
+                return {
+                    'name': [
+                        {'required': true, 'message': '请填写食谱名称', 'trigger': 'blur'}
+                    ],
+                }
+            }
+        },
+        created() {
+            this.getFoodList()
+            // 口味临时数据
+            //this.getFlavorListHand()
+            this.id = requestUrlParam('id')
+            this.actionType = this.id ? 'edit' : 'add'
+            if (this.id) {
+                this.init()
+            }
+        },
+        mounted() {
+        },
+        methods: {
+            async init () {
+                queryMenuById(this.id).then(res => {
+                    console.log(res)
+                    if (String(res.code) === '1') {
+                        this.ruleForm = { ...res.data }
+                        this.ruleForm.status = res.data.status == '1'
+                        actions = res.data.menuactions
+                        foodname=res.data.foods
+                        console.log(foodname)
+                        console.log(actions)
+                        // this.ruleForm.id = res.data.data.categoryId
+                        // this.imageUrl = res.data.data.image
+                        //this.dishTable = res.data.menu_foods
+                        this.imageUrl = `/common/download?name=${res.data.image}`
+                        this.arimageUrl = `/common/download?name=${res.data.arimage}`
+                    } else {
+                        this.$message.error(res.msg || '操作失败')
+                    }
+                })
+            },
+            // 获取食物列表
+            getFoodList () {
+                getFoodList().then(res => {
+                    if (res.code === 1) {
+                        this.foodList = res.data
+                    } else {
+                        this.$message.error(res.msg || '操作失败')
+                    }
+                })
+            },
+            handleAvatarSuccess (response, file, fileList) {
+                // 拼接down接口预览
+                if(response.code === 0 && response.msg === '未登录'){
+                    window.top.location.href = '../../page/login/login.html'
+                }else{
+                    this.imageUrl = `/common/download?name=${response.data}`
+                    this.ruleForm.image = response.data
+                }
+            },
+            arhandleAvatarSuccess (response, file, fileList) {
+                // 拼接down接口预览
+                if(response.code === 0 && response.msg === '未登录'){
+                    window.top.location.href = '../../page/login/login.html'
+                }else{
+                    this.arimageUrl = `/common/download?name=${response.data}`
+                    this.ruleForm.arimage = response.data
+                }
+            },
+            onChange (file) {
+                if(file){
+                    const suffix = file.name.split('.')[1]
+                    const size = file.size / 1024 / 1024 < 2
+                    if(['png','jpeg','jpg'].indexOf(suffix) < 0){
+                        this.$message.error('上传图片只支持 png、jpeg、jpg 格式！')
+                        this.$refs.upload.clearFiles()
+                        return false
+                    }
+                    if(!size){
+                        this.$message.error('上传文件大小不能超过 2MB!')
+                        return false
+                    }
+                    return file
+                }
+            },
+
+            goBack(){
+                window.parent.menuHandle({
+                    id: '3',
+                    name: '所选订单',
+                    url: 'orders/list.html',
+                },false)
+            }
+        },
+
+
+    })
+    /*下面是手势识别   */
+    let trainingData = [];
+    let numb=-1;
+    const labels = [
+        "捕捉环境成功（为了更精确可以多捕捉几张）",
+        "捕捉完成手势成功（为了更精确可以多捕捉几张）",
+        "捕捉返回手势成功（为了更精确可以多捕捉几张）",
+        "捕捉重复手势成功（为了更精确可以多捕捉几张）"
+    ];
+    function setText( text ) {
+        document.getElementById( "status" ).innerText = text;
+    }
+    function setMessage( text ) {
+        document.getElementById( "messages" ).innerText = text;
+    }
+
+    async function predictImage() {
+        if( !hasTrained ) { return; } // Skip prediction until trained
+        const img = await getWebcamImage();
+        let result = tf.tidy( () => {
+            const input = img.reshape( [ 1, 224, 224, 3 ] );
+            return model.predict( input );
+        });
+        img.dispose();
+        let prediction = await result.data();
+        result.dispose();
+        // Get the index of the highest value in the prediction
+        let id = prediction.indexOf( Math.max( ...prediction ) );
+        setText( labels[ id ] );
+        if (id==1){
+            numb=numb+1;
+            setMessage( actions[ numb ].action);
+            const synth = window.speechSynthesis;
+            const msg = new SpeechSynthesisUtterance();
+            msg.text = actions[ numb ].action;     // 文字内容
+            msg.lang = "zh-CN";  // 使用的语言:中文
+            msg.volume = 0.8;      // 声音音量：0-1
+            msg.rate = 1.5;        // 语速：0-10
+            msg.pitch = 0.8;       // 音高：0-1
+            if (synth.pending){
+                synth.cancel();
+            }
+            synth.speak(msg);
+        }
+        if (id==2){
+            numb=numb-1;
+            setMessage( actions[ numb ].action);
+            const synth = window.speechSynthesis;
+            const msg = new SpeechSynthesisUtterance();
+            msg.text = actions[ numb ].action;     // 文字内容
+            msg.lang = "zh-CN";  // 使用的语言:中文
+            msg.volume = 0.8;      // 声音音量：0-1
+            msg.rate = 1.5;        // 语速：0-10
+            msg.pitch = 0.8;       // 音高：0-1
+            if (synth.pending){
+                synth.cancel();
+            }
+            synth.speak(msg);
+        }
+        if (id==3){
+            numb=numb;
+            setMessage( actions[ numb ].action);
+            const synth = window.speechSynthesis;
+            const msg = new SpeechSynthesisUtterance();
+            msg.text = actions[ numb ].action;     // 文字内容
+            msg.lang = "zh-CN";  // 使用的语言:中文
+            msg.volume = 0.8;      // 声音音量：0-1
+            msg.rate = 1.5;        // 语速：0-10
+            msg.pitch = 0.8;       // 音高：0-1
+            if (synth.pending){
+                synth.cancel();
+            }
+            synth.speak(msg);
+        }
+
+    }
+    function createTransferModel( model ) {
+        // Create the truncated base model (remove the "top" layers, classification + bottleneck layers)
+        const bottleneck = model.getLayer( "dropout" ); // This is the final layer before the conv_pred pre-trained classification layer
+        const baseModel = tf.model({
+            inputs: model.inputs,
+            outputs: bottleneck.output
+        });
+        // Freeze the convolutional base
+        for( const layer of baseModel.layers ) {
+            layer.trainable = false;
+        }
+        // Add a classification head
+        const newHead = tf.sequential();
+        newHead.add( tf.layers.flatten( {
+            inputShape: baseModel.outputs[ 0 ].shape.slice( 1 )
+        } ) );
+        newHead.add( tf.layers.dense( { units: 100, activation: 'relu' } ) );
+        newHead.add( tf.layers.dense( { units: 100, activation: 'relu' } ) );
+        newHead.add( tf.layers.dense( { units: 10, activation: 'relu' } ) );
+        newHead.add( tf.layers.dense( {
+            units: labels.length,
+            kernelInitializer: 'varianceScaling',
+            useBias: false,
+            activation: 'softmax'
+        } ) );
+        // Build the new model
+        const newOutput = newHead.apply( baseModel.outputs[ 0 ] );
+        const newModel = tf.model( { inputs: baseModel.inputs, outputs: newOutput } );
+        return newModel;
+    }
+    async function trainModel() {
+        hasTrained = false;
+        setText( "加载中 请稍等" );
+
+        // Setup training data
+        const imageSamples = [];
+        const targetSamples = [];
+        trainingData.forEach( sample => {
+            imageSamples.push( sample.image );
+            let cat = [];
+            for( let c = 0; c < labels.length; c++ ) {
+                cat.push( c === sample.category ? 1 : 0 );
+            }
+            targetSamples.push( tf.tensor1d( cat ) );
+        });
+        const xs = tf.stack( imageSamples );
+        const ys = tf.stack( targetSamples );
+
+        // Train the model on new image samples
+        model.compile( { loss: "meanSquaredError", optimizer: "adam", metrics: [ "acc" ] } );
+
+        await model.fit( xs, ys, {
+            epochs: 30,
+            shuffle: true,
+            callbacks: {
+                onEpochEnd: ( epoch, logs ) => {
+                    console.log( "Epoch #", epoch, logs );
+                }
+            }
+        });
+        hasTrained = true;
+    }
+
+    // Mobilenet v1 0.25 224x224 model
+    const mobilenet = "https://storage.googleapis.com/tfjs-models/tfjs/mobilenet_v1_0.25_224/model.json";
+
+    let model = null;
+    let hasTrained = false;
+
+    async function setupWebcam() {
+        return new Promise( ( resolve, reject ) => {
+            const webcamElement = document.getElementById( "webcam" );
+            const navigatorAny = navigator;
+            navigator.getUserMedia = navigator.getUserMedia ||
+                navigatorAny.webkitGetUserMedia || navigatorAny.mozGetUserMedia ||
+                navigatorAny.msGetUserMedia;
+            if( navigator.getUserMedia ) {
+                navigator.getUserMedia( { video: true },
+                    stream => {
+                        webcamElement.srcObject = stream;
+                        webcamElement.addEventListener( "loadeddata", resolve, false );
+                    },
+                    error => reject());
+            }
+            else {
+                reject();
+            }
+        });
+    }
+    var video = document.getElementById("webcam");
+    video.addEventListener("click", function() {
+        if (video.requestFullscreen) {
+            video.requestFullscreen();
+        } else if (video.mozRequestFullScreen) { // Firefox
+            video.mozRequestFullScreen();
+        } else if (video.webkitRequestFullscreen) { // Chrome, Safari and Opera
+            video.webkitRequestFullscreen();
+        } else if (video.msRequestFullscreen) { // IE/Edge
+            video.msRequestFullscreen();
+        }
+    });
+    async function getWebcamImage() {
+        const img = ( await webcam.capture() ).toFloat();
+        const normalized = img.div( 127 ).sub( 1 );
+        return normalized;
+    }
+
+    async function captureSample( category ) {
+        trainingData.push( {
+            image: await getWebcamImage(),
+            category: category
+        });
+        setText( "Captured: " + labels[ category ] );
+    }
+    let webcam = null;
+    (async () => {
+        // Load the model
+        model = await tf.loadLayersModel( mobilenet );
+        model = createTransferModel( model );
+        await setupWebcam();
+        webcam = await tf.data.webcam( document.getElementById( "webcam" ) );
+        // Setup prediction every 200 ms
+        setInterval( predictImage, 2000 );
+    })();
+</script>
+</body>
+</html>
