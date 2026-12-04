@@ -111,7 +111,7 @@ java -jar target/cook-0.0.1-SNAPSHOT.jar
 
 ## AI 使用声明
 
-本项目在开发过程中使用了 AI 编程助手（工具与模型版本：待补充）。关键会话记录与决策依据见 `decision-log.md`。
+本项目在开发过程中使用了 AI 编程助手：**DeepSeek Harness（模型 deepseek-flash）**。关键会话记录与决策依据见 `decision-log.md`，规划产物见 `_bmad-output/`。
 
 ## License
 
