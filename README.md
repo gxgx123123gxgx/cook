@@ -1,6 +1,6 @@
-# cook — 食堂点餐与菜品管理系统
+# cook — AR+智能厨房辅助系统
 
-一个基于 Spring Boot 的单体 Web 应用，面向食堂/小型餐厅场景：管理员维护菜品与菜单，用户浏览菜单并下单，可提交建议、查看自己的点餐记录。
+面向家庭烹饪场景的辅助系统：用户挑选食谱、按步骤做菜；**双手沾着面粉时用手势翻步骤**、用语音听步骤、扫二维码用 AR 找食材放在哪里。
 
 > 本仓库同时作为《软件项目管理》课程作业（BMAD-Method）的实践载体，规划产物位于 `_bmad-output/`，决策记录见根目录 `decision-log.md`。
 
@@ -9,19 +9,23 @@
 | 层次 | 选型 |
 |---|---|
 | 语言 | Java 8 |
-| 框架 | Spring Boot 2.2.4 |
+| 后端框架 | Spring Boot 2.2.4 |
 | 持久层 | MyBatis-Plus 3.4.1 + Druid 连接池 |
 | 数据库 | MySQL 8.0（开发库名 `g_work`） |
+| 前端 | Vue（构建产物位于 `src/main/resources/backend`） |
+| 手势识别 | TensorFlow.js + MobileNetV2 |
+| AR | Kivisense / AR.js / three.js |
 | 工具库 | Lombok、Hutool、Fastjson、commons-lang |
 | 短信 | 阿里云短信 SDK（登录验证码） |
-| 前端 | 原生 HTML/JS（`src/main/resources/backend`），含 AR.js / three.js 资源 |
 
 ## 功能模块
 
-- **用户端**：手机号 + 验证码登录、浏览菜单、下单/取消、提交建议、查看个人点餐记录
-- **管理端**：管理员登录、菜品管理（分类/图片/上下架）、菜单管理（含菜品组合）、订单管理、建议回复
-- **AR**：菜单表保留 `arimage` 字段，前端引入 AR.js / three.js，用于菜品 AR 预览（实验中）
-- **记录**：`urecord` 表记录用户行为，供统计与审计
+- **用户端**：手机号 + 验证码登录、浏览与选择食谱、把食谱**加入订单库**（待做清单）、**使用食谱**（手势翻步骤 + 语音播报 + 扫码 AR 找食材）、浏览记录、留言
+- **管理端**：管理员登录、用户管理、**食材管理**、**食谱管理**（含步骤与食材关联）、留言回复、浏览记录管理、订单库明细管理
+- **手势与 AR**：手势识别控制步骤前进/后退；扫描二维码进入 AR 视图，查看食材方位与信息
+- **记录**：`urecord` 表记录用户操作，供管理员审计
+
+> 术语说明：`food` = 食材，`menu` = 食谱，`menuaction` = 食谱步骤，`menufood` = 食谱-食材关联，`orders` = 用户订单库（非交易订单）。
 
 ## 目录结构
 
@@ -29,7 +33,7 @@
 cook/
 ├─ db/
 │  ├─ schema.sql          # 建库建表（含 CREATE DATABASE g_work）
-│  └─ seed.sql            # 演示数据（菜品/菜单/菜单-菜品关联/菜单动作）
+│  └─ seed.sql            # 演示数据（食材/食谱/关联/步骤）
 ├─ src/main/java/com/it/demo/
 │  ├─ controller/         # Admin/Food/Menu/Order/Sug/Urecord/User/Common
 │  ├─ service/            # 业务接口与实现
@@ -42,7 +46,7 @@ cook/
 ├─ src/main/resources/
 │  ├─ application.yml     # 端口、数据源、上传路径
 │  ├─ templates/          # 模板
-│  └─ backend/            # 前端静态资源（含 AR 资源）
+│  └─ backend/            # 前端静态资源（含 AR.js / three.js 与手势模型）
 └─ pom.xml
 ```
 
@@ -61,7 +65,7 @@ mysql -uroot -p < db/schema.sql
 mysql -uroot -p < db/seed.sql
 ```
 
-`schema.sql` 会自动创建 `g_work` 库及 9 张表；`seed.sql` 提供菜品/菜单演示数据。
+`schema.sql` 会自动创建 `g_work` 库及 9 张表；`seed.sql` 提供食材、食谱、关联与步骤的演示数据。
 
 ### 3. 修改配置
 
@@ -94,18 +98,21 @@ java -jar target/cook-0.0.1-SNAPSHOT.jar
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | POST | `/user/login` / `/user/sendMsg` | 用户登录 / 发送验证码 |
-| GET | `/menu/page` | 菜单分页 |
-| PUT | `/order?id=` | 下单 |
-| DELETE | `/order?id=` | 取消订单 |
-| POST | `/sug` | 提交建议 |
-| GET | `/order/page` | 订单分页（管理端） |
+| GET | `/menu/page` | 食谱分页 |
+| GET | `/menu/{id}` | 食谱详情（含步骤与食材） |
+| PUT | `/order?id=` | 加入订单库 |
+| DELETE | `/order?id=` | 移出订单库 |
+| POST | `/sug` | 提交留言 |
+| GET | `/order/page` | 订单库分页（管理端） |
 
 ## 已知问题（待改造）
 
-- `OrderServiceImpl.addOrder()` 中库存处理为 `count = 0; count++;`，**每次下单把库存覆盖为 1**，并未真正扣减，也没有并发保护
-- 下单与库存更新**没有事务**，重复下单仅靠“先查再插”，并发下会穿透
-- 取消订单的 `count--` 未做下界校验
-- 缺少自动化测试与统一的接口文档
+- `OrderServiceImpl.addOrder()` 中 `menu.count` 采用 `int count = 0; count++;` 的**覆盖式赋值**，每次加入订单库都被写成 1，历史计数丢失，并非原子累加
+- 一次“加入订单库”包含**写操作记录 + 更新计数 + 写订单**三步，**没有事务**，中途失败会产生不一致
+- 重复加入仅靠“先查再插”，`orders` 表**没有 `(menuid, userid)` 唯一约束**，并发下同一食谱可重复进入订单库
+- 移出订单库时 `count--` 未做下界校验，可能为负
+- 食谱步骤与食材关联更新时，正在使用食谱的用户可能读到半更新状态
+- 缺少自动化测试；手势/AR 识别失败时没有明确的降级路径
 
 以上问题已纳入 BMAD 作业的 PRD / 架构决策范围，改造方案见 `_bmad-output/`。
 
