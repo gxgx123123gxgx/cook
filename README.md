@@ -12,7 +12,7 @@
 | 后端框架 | Spring Boot 2.2.4 |
 | 持久层 | MyBatis-Plus 3.4.1 + Druid 连接池 |
 | 数据库 | MySQL 8.0（开发库名 `g_work`） |
-| 前端 | Vue（构建产物位于 `src/main/resources/backend`） |
+| 前端 | 原生 HTML + Vue 2（运行时来自本地 `plugins/vue.js`，零构建；管理端为 iframe 结构） |
 | 手势识别 | TensorFlow.js + MobileNetV2 |
 | AR | Kivisense / AR.js / three.js |
 | 工具库 | Lombok、Hutool、Fastjson、commons-lang |
